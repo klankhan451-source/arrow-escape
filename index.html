@@ -258,6 +258,16 @@
     opacity:0;pointer-events:none;transition:all .25s;z-index:99;max-width:88vw;text-align:center;}
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 
+  /* ---------- phase 1: guide, sightline, preview, resume ---------- */
+  .tile.guide-pulse .face{animation:hpulse .55s ease-in-out infinite alternate;}
+  #guideTip{text-align:center;font-weight:800;color:var(--muted);font-size:15px;margin-top:10px;
+    animation:guideBob 1.2s ease-in-out infinite;}
+  @keyframes guideBob{0%,100%{transform:translateY(0);}50%{transform:translateY(-3px);}}
+  #sightSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7;}
+  #gameScreen.firstrun .hud .coinbar{visibility:hidden;}
+  #resumeCard{border-color:var(--gold);}
+  .ch-note{color:var(--muted);font-weight:700;font-size:13px;margin:2px;}
+
   /* ---------- reduced motion ---------- */
   body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::after{
     animation-duration:.001s !important; animation-iteration-count:1 !important; transition-duration:.001s !important;}
@@ -275,6 +285,11 @@
     <div class="logo"><span class="lg-arrow">➤</span> Arrow<br><span class="a2">Esc</span><span class="a3">a</span><span class="a4">pe</span></div>
     <div class="tagline">Tap the arrows. Clear the board.</div>
     <button class="btn btn-primary btn-huge" id="playBtn">▶ &nbsp;Play · Level 1</button>
+    <div class="home-card" id="resumeCard" style="display:none;">
+      <h3 id="resumeTitle">⏸️ Unfinished Level</h3>
+      <p id="resumeText">Pick up right where you left off.</p>
+      <button class="btn btn-gold" id="resumeBtn" style="width:100%;margin-top:10px;">▶ Resume — where I left off</button>
+    </div>
     <div class="home-card">
       <h3>🗺️ <span id="progressTitle">Chapter 1: Sunny Garden</span></h3>
       <div class="progressbar"><div id="progressFill"></div></div>
@@ -316,6 +331,7 @@
     <div class="scrollable">
       <div class="home-card" id="dailyInfo"></div>
       <button class="btn btn-primary" id="dailyPlayBtn" style="width:100%;">▶ Play Today's Challenge</button>
+      <button class="btn btn-soft" id="dailyShareBtn" style="width:100%;margin-top:10px;display:none;">📤 Share Today's Result</button>
       <div class="home-card">
         <h3 id="calTitle">This Month</h3>
         <div class="cal-grid" id="calGrid"></div>
@@ -368,7 +384,7 @@
           <button class="toggle" id="setSfx" role="switch" aria-label="Sound effects"></button>
         </div>
         <div class="set-row">
-          <div><div class="slabel">🎵 Music</div><div class="sdesc">Gentle background pad</div></div>
+          <div><div class="slabel">🎵 Music</div><div class="sdesc">Soft generative melody — gentle plucked notes</div></div>
           <button class="toggle" id="setMusic" role="switch" aria-label="Music"></button>
         </div>
         <div class="set-row">
@@ -434,9 +450,11 @@
       <span id="shieldHud" style="display:none;">🛡️</span>
       <span class="coinbar">🪙 <span class="coinCount">150</span> <button class="plus" id="coinPlusGame">+</button></span>
     </div>
+    <div id="guideTip" style="display:none;">👆 Tap an arrow to slide it out!</div>
     <div id="boardWrap">
       <div id="board"></div>
       <div id="fxLayer"></div>
+      <svg id="sightSvg" aria-hidden="true"></svg>
       <div id="bossBanner">👑 BOSS LEVEL<span>Only 2 hearts — good luck!</span></div>
     </div>
     <div class="bottombar">
@@ -458,6 +476,8 @@
     <p id="winMsg">Perfect clear!</p>
     <div class="streak-line" id="winStreak">🔥 Hot Streak: 0/5</div>
     <button class="btn btn-primary" id="nextBtn">Next Level ▶</button>
+    <button class="btn btn-soft" id="winShareBtn" style="display:none;">📤 Share Result</button>
+    <button class="btn btn-soft" id="winChallengeBtn">🤝 Challenge a Friend</button>
     <button class="btn btn-soft" id="winReplayBtn">↻ Replay Level</button>
     <button class="btn btn-soft" id="winMapBtn">Level Map</button>
   </div>
@@ -469,7 +489,7 @@
     <h2>💔 Out of Hearts</h2>
     <p>The arrows are stuck. Revive and keep this board, or restart the level for free.</p>
     <button class="btn btn-gold" id="reviveBtn">❤️ Revive · +3 Hearts<span class="cost">🪙 50</span></button>
-    <button class="btn btn-soft" id="restartBtn">↩️ Restart Free</button>
+    <button class="btn btn-primary" id="restartBtn">↻ Retry Level · Free</button>
     <button class="btn btn-soft" id="failMapBtn">Level Map</button>
   </div>
 </div>
@@ -493,6 +513,16 @@
     <button class="btn btn-google" id="linkGoogleBtn"><svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>Continue with Google</button>
     <button class="btn btn-primary" id="linkGoBtn">Sign In · +50 🪙</button>
     <button class="btn btn-soft" id="linkLaterBtn">Later</button>
+  </div>
+</div>
+
+<!-- ================= THEME GIFT (after Level 2) ================= -->
+<div class="overlay" id="giftModal">
+  <div class="modal">
+    <h2>🎁 A Gift For You!</h2>
+    <p>You cleared Level 2 — here's a free tile theme: <b>🎨 Candy Jelly</b>! Make your arrows look sweet.</p>
+    <button class="btn btn-primary" id="giftEquipBtn">🎨 Equip Candy Jelly</button>
+    <button class="btn btn-soft" id="giftLaterBtn">Later</button>
   </div>
 </div>
 
@@ -710,13 +740,16 @@ function applyTheme(){
 
 /* ---------- persistent state ---------- */
 var SAVE_KEY = 'arrowEscapeSaveV1';
+var FRESH_PROFILE = false; /* set by loadState: true when no valid save existed */
 var state = loadState();
 function defaultState(){
   return { coins:150, unlocked:1, stars:{}, lastClaim:'', streak:0,
     theme:'toybox', themesOwned:['toybox'], perfect:0, bosses:0,
     dailyDone:{}, hotStreak:0, shield:false, linkedBonus:false,
     streakThemeGiven:false, linkPromptShown:false,
-    settings:{ sfx:true, music:false, vibrate:true, reducedMotion:false, mono:false } };
+    onboarded:false, unlockSeen:{}, themeGiftGiven:false, clearTipShown:false,
+    starChestsClaimed:0,
+    settings:{ sfx:true, music:true, vibrate:true, reducedMotion:false, mono:false } };
 }
 function loadState(){
   try{
@@ -729,11 +762,18 @@ function loadState(){
         if (!Array.isArray(s.themesOwned) || !s.themesOwned.length) s.themesOwned = ['toybox'];
         if (!s.dailyDone || typeof s.dailyDone !== 'object') s.dailyDone = {};
         if (!s.stars || typeof s.stars !== 'object') s.stars = {};
+        if (!s.unlockSeen || typeof s.unlockSeen !== 'object') s.unlockSeen = {};
+        /* Returning players are already past the unlock thresholds — don't
+           fire "new unlock" toasts for features they already have. */
+        if (s.unlocked >= 4) s.unlockSeen.hint = true;
+        if (s.unlocked >= 8) s.unlockSeen.shop = true;
+        if (s.unlocked >= 10) s.unlockSeen.daily = true;
         s.theme = themeById(s.theme).id;
         return s;
       }
     }
   }catch(e){}
+  FRESH_PROFILE = true;
   return defaultState();
 }
 function saveState(){
@@ -746,7 +786,9 @@ function serializeCloud(){
            themesOwned: state.themesOwned, perfect: state.perfect, bosses: state.bosses,
            dailyDone: state.dailyDone, hotStreak: state.hotStreak, shield: state.shield,
            linkedBonus: state.linkedBonus, streakThemeGiven: state.streakThemeGiven,
-           linkPromptShown: state.linkPromptShown };
+           linkPromptShown: state.linkPromptShown, onboarded: state.onboarded,
+           unlockSeen: state.unlockSeen, themeGiftGiven: state.themeGiftGiven,
+           clearTipShown: state.clearTipShown, starChestsClaimed: state.starChestsClaimed };
 }
 /* Called by the Firebase module after sign-in: merge cloud + local, keep the higher progress. */
 window.applyCloudState = function(cloud){
@@ -764,6 +806,12 @@ window.applyCloudState = function(cloud){
   state.linkedBonus = state.linkedBonus || !!cloud.linkedBonus;
   state.streakThemeGiven = state.streakThemeGiven || !!cloud.streakThemeGiven;
   state.linkPromptShown = state.linkPromptShown || !!cloud.linkPromptShown;
+  state.onboarded = state.onboarded || !!cloud.onboarded;
+  state.themeGiftGiven = state.themeGiftGiven || !!cloud.themeGiftGiven;
+  state.clearTipShown = state.clearTipShown || !!cloud.clearTipShown;
+  if (typeof cloud.starChestsClaimed === 'number')
+    state.starChestsClaimed = Math.max(state.starChestsClaimed || 0, cloud.starChestsClaimed);
+  if (cloud.unlockSeen){ for (var u in cloud.unlockSeen){ if (cloud.unlockSeen[u]) state.unlockSeen[u] = true; } }
   saveState(); applyTheme(); refreshCoins(); renderHome();
 };
 
@@ -823,32 +871,60 @@ function heartSound(){ tone(320, 0.14, 'sine', 0.20); tone(196, 0.26, 'sine', 0.
 function coinSound(){ tone(1318.5, 0.09, 'sine', 0.16); tone(1760, 0.15, 'sine', 0.16, 0.07); }
 function winSound(){ [523.25, 659.25, 783.99].forEach(function(fr, i){ tone(fr, 0.18, 'sine', 0.22, i * 0.10); }); tone(1046.5, 0.22, 'sine', 0.14, 0.30); }
 function bossSound(){ tone(98, 0.30, 'sawtooth', 0.14); tone(146.8, 0.34, 'sawtooth', 0.12, 0.12); }
+/* Generative ambient music: a lookahead scheduler plays soft plucked notes
+   on a C-major pentatonic random walk over a slow root bass. It runs on its
+   own gain bus straight to the destination, so it is governed ONLY by the
+   music toggle — tone()/noiseHit() (SFX) never touch it and vice versa. */
+var PENTA = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25]; /* C4 D4 E4 G4 A4 C5 */
+var melodyIdx = 2;
+function musicNote(freq, t, dur, peak){
+  if (!musicNodes) return;
+  try{
+    var o = AC.createOscillator(); o.type = 'triangle'; o.frequency.value = freq;
+    var o2 = AC.createOscillator(); o2.type = 'sine'; o2.frequency.value = freq * 2;
+    var g2 = AC.createGain(); g2.gain.value = 0.22;
+    var f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1700;
+    var g = AC.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(f); o2.connect(g2); g2.connect(f); f.connect(g); g.connect(musicNodes.g);
+    o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+  }catch(e){}
+}
 function startMusic(){
   if (!AC || musicNodes) return;
   try{
     var g = AC.createGain(); g.gain.value = 0; g.connect(AC.destination);
-    g.gain.linearRampToValueAtTime(0.035, AC.currentTime + 1.2);
-    var f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 520; f.connect(g);
-    var o1 = AC.createOscillator(); o1.type = 'sine'; o1.frequency.value = 196;
-    var o2 = AC.createOscillator(); o2.type = 'sine'; o2.frequency.value = 294;
-    var o3 = AC.createOscillator(); o3.type = 'triangle'; o3.frequency.value = 392;
-    var g3 = AC.createGain(); g3.gain.value = 0.35;
-    o1.connect(f); o2.connect(f); o3.connect(g3); g3.connect(f);
-    var lfo = AC.createOscillator(); lfo.frequency.value = 0.08;
-    var lg = AC.createGain(); lg.gain.value = 0.012; lfo.connect(lg); lg.connect(g.gain);
-    o1.start(); o2.start(); o3.start(); lfo.start();
-    musicNodes = { g: g, oscs: [o1, o2, o3, lfo] };
+    g.gain.linearRampToValueAtTime(0.05, AC.currentTime + 1.5);
+    musicNodes = { g: g, timer: null, nextAt: AC.currentTime + 0.1, step: 0 };
+    var tick = function(){
+      if (!musicNodes || !AC) return;
+      var ahead = AC.currentTime + 0.7;
+      while (musicNodes.nextAt < ahead){
+        var t = Math.max(musicNodes.nextAt, AC.currentTime + 0.05);
+        var s = musicNodes.step++;
+        if (s % 8 === 0) musicNote(130.81, t, 1.7, 0.30);       /* C3 root */
+        else if (s % 8 === 4) musicNote(98.00, t, 1.7, 0.24);   /* G2 */
+        if (s % 3 !== 2){                                        /* rest every 3rd beat */
+          melodyIdx += [-1, 0, 1, 1, 2][Math.floor(Math.random() * 5)];
+          melodyIdx = Math.max(0, Math.min(PENTA.length - 1, melodyIdx));
+          musicNote(PENTA[melodyIdx], t, 0.9, 0.5);
+        }
+        musicNodes.nextAt = t + 0.55;
+      }
+    };
+    musicNodes.timer = setInterval(tick, 240);
+    tick();
   }catch(e){ musicNodes = null; }
 }
 function stopMusic(){
   if (!musicNodes || !AC) { musicNodes = null; return; }
   var m = musicNodes; musicNodes = null;
+  if (m.timer) clearInterval(m.timer);
   try{
     m.g.gain.linearRampToValueAtTime(0.0, AC.currentTime + 0.4);
-    setTimeout(function(){
-      m.oscs.forEach(function(o){ try{ o.stop(); }catch(e){} });
-      try{ m.g.disconnect(); }catch(e){}
-    }, 500);
+    setTimeout(function(){ try{ m.g.disconnect(); }catch(e){} }, 500);
   }catch(e){}
 }
 function vibrate(ms){ if (state.settings.vibrate && navigator.vibrate){ try{ navigator.vibrate(ms); }catch(e){} } }
@@ -883,6 +959,91 @@ function nextStreakDay(){
   return state.lastClaim === todayStr(y) ? Math.min(state.streak + 1, 7) : 1;
 }
 function totalStars(){ var s = 0; for (var k in state.stars) s += state.stars[k]; return s; }
+
+/* ---------- phase 1: unlocks ---------- */
+function hintUnlocked(){ return state.unlocked >= 4; }
+function shopUnlocked(){ return state.unlocked >= 8; }
+function dailyUnlocked(){ return state.unlocked >= 10; }
+function checkUnlocks(){
+  var changed = false;
+  [ ['hint', 4, '🎉 New unlock: 💡 Hint button!'],
+    ['shop', 8, '🎉 New unlock: 🛒 Shop & Tile Themes!'],
+    ['daily', 10, '🎉 New unlock: 📅 Daily Challenge!'] ].forEach(function(d){
+    if (state.unlocked >= d[1] && !state.unlockSeen[d[0]]){
+      state.unlockSeen[d[0]] = true; changed = true;
+      setTimeout(function(){ toast(d[2]); }, 700);
+    }
+  });
+  if (changed) saveState();
+}
+
+/* ---------- phase 1: mid-level save / resume (device-local) ---------- */
+var MID_KEY = 'arrowEscapeMidV1';
+function saveMid(){
+  if (!G || G.over || G.hearts <= 0) return;
+  try{
+    var removed = G.history.map(function(t){ return { x:t.x, y:t.y, dir:t.dir, dx:t.dx, dy:t.dy }; });
+    localStorage.setItem(MID_KEY, JSON.stringify({ level:G.level, mode:G.mode, dateStr:G.dateStr,
+      removed:removed, hearts:G.hearts, mistakes:G.mistakes, shieldUsed:!!G.shieldUsed }));
+  }catch(e){}
+}
+function clearMid(){ try{ localStorage.removeItem(MID_KEY); }catch(e){} }
+function loadMid(){
+  try{
+    var raw = localStorage.getItem(MID_KEY); if (!raw) return null;
+    var m = JSON.parse(raw);
+    if (!m || typeof m.level !== 'number' || !Array.isArray(m.removed)) return null;
+    if (m.mode === 'daily' && m.dateStr !== todayStr()){ clearMid(); return null; }
+    if (m.mode !== 'daily' && m.mode !== 'campaign' && m.mode !== 'challenge') return null;
+    return m;
+  }catch(e){ return null; }
+}
+function resumeMid(){
+  var m = loadMid(); if (!m) return;
+  startLevel(m.level, m.mode, m.dateStr);
+  if (!G) return;
+  m.removed.forEach(function(r){
+    var t = G.tiles.get(r.x + ',' + r.y);
+    if (t){
+      if (t.el && t.el.parentNode) t.el.parentNode.removeChild(t.el);
+      G.tiles.delete(r.x + ',' + r.y);
+      G.history.push(t);
+    }
+  });
+  if (G.tiles.size === 0){ /* stale save — just restart the level clean */
+    clearMid(); startLevel(m.level, m.mode, m.dateStr); return;
+  }
+  G.hearts = Math.max(1, m.hearts || G.hearts);
+  G.mistakes = m.mistakes || 0;
+  G.shieldUsed = !!m.shieldUsed;
+  renderHearts(); updateToolButtons(); refreshGuide(); saveMid();
+  toast('▶ Resumed Level ' + m.level + ' — where you left off!');
+}
+
+/* ---------- phase 1: sharing ---------- */
+var lastDailyHearts = null, lastDailyDate = '';
+function gameUrl(){ return (location.href || '').split('?')[0].split('#')[0]; }
+function doShare(text, copiedMsg){
+  if (navigator.share){
+    var p = navigator.share({ text: text });
+    if (p && p.catch) p.catch(function(){});
+    return;
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(
+      function(){ toast(copiedMsg || '📋 Copied — paste it anywhere!'); },
+      function(){ toast(text); });
+    return;
+  }
+  toast(text);
+}
+function dailyShareText(){
+  var h = (lastDailyDate === todayStr() && lastDailyHearts != null && lastDailyHearts > 0)
+    ? ' ' + '❤️'.repeat(lastDailyHearts) : '';
+  return 'Arrow Escape Daily 🧩 Cleared!' + h + ' 🔥 Streak: ' + state.streak +
+    ' days — Can you beat it? ' + gameUrl();
+}
+
 function renderHome(){
   refreshCoins();
   var lvl = Math.min(state.unlocked, MAX_LEVEL_SHOWN);
@@ -901,7 +1062,22 @@ function renderHome(){
   if (dailyAvailable()){ b.removeAttribute('disabled'); b.textContent = '🎁 Daily Reward · Day ' + nextStreakDay(); }
   else { b.setAttribute('disabled',''); b.textContent = '🎁 Daily Reward claimed ✓'; }
   $('dailyChallengeBtn').textContent = state.dailyDone[todayStr()] ? '📅 Daily Challenge ✓' : '📅 Daily Challenge';
+  /* staggered unlocks: menu entries stay hidden until their level */
+  $('shopBtnHome').style.display = shopUnlocked() ? '' : 'none';
+  $('dailyChallengeBtn').style.display = dailyUnlocked() ? '' : 'none';
+  /* mid-level resume card */
+  var mid = loadMid(), card = $('resumeCard');
+  if (mid && !(G && !G.over)){
+    card.style.display = '';
+    var leftCount = aeGenerateLevel(mid.level).tiles.length - mid.removed.length;
+    $('resumeTitle').textContent = '⏸️ Unfinished ' + (mid.mode === 'daily' ? 'Daily Challenge' : 'Level ' + mid.level);
+    $('resumeText').textContent = leftCount + ' arrows left · ' + '❤️'.repeat(Math.max(1, mid.hearts || 1)) +
+      ' — pick up right where you left off.';
+  } else {
+    card.style.display = 'none';
+  }
 }
+$('resumeBtn').addEventListener('click', function(){ resumeMid(); });
 function renderStreakMeter(){
   var m = $('streakMeter'); if (!m) return;
   var h = '';
@@ -953,6 +1129,38 @@ $('streakClaimBtn').addEventListener('click', function(){
 function renderMap(){
   refreshCoins();
   var wrap = $('chapterList'); wrap.innerHTML = '';
+  /* ⭐ Star Chest: every 20 stars earned (lifetime) opens one chest, +40 🪙.
+     Tracked by starChestsClaimed so a chest can never be paid twice. */
+  var ts = totalStars(), claimedChests = state.starChestsClaimed || 0;
+  var chestProgress = ts - claimedChests * 20;
+  var chestDiv = document.createElement('div'); chestDiv.className = 'chapter';
+  if (chestProgress >= 20){
+    chestDiv.innerHTML = '<h3><span class="ch-name"><span class="ch-dot" style="background:#F59E0B"></span>⭐ Star Chest ready!</span>' +
+      '<span class="count">' + ts + ' ⭐ total</span></h3>' +
+      '<p class="ch-note">Your stars filled a chest — open it for 🪙 40!</p>';
+    var claimBtn = document.createElement('button');
+    claimBtn.className = 'btn btn-gold'; claimBtn.style.width = '100%';
+    claimBtn.textContent = '🎁 Claim Star Chest · +40 🪙';
+    claimBtn.addEventListener('click', function(){
+      state.starChestsClaimed = (state.starChestsClaimed || 0) + 1;
+      state.coins += 40; saveState(); coinSound();
+      toast('🎁 Star Chest opened: +40 🪙!');
+      renderMap();
+    });
+    chestDiv.appendChild(claimBtn);
+  } else {
+    chestDiv.innerHTML = '<h3><span class="ch-name"><span class="ch-dot" style="background:#F59E0B"></span>⭐ Star Chest</span>' +
+      '<span class="count">' + chestProgress + '/20 ⭐</span></h3>' +
+      '<div class="progressbar"><div style="height:100%;width:' + (chestProgress * 5) +
+      '%;background:linear-gradient(90deg,#FBBF24,#F59E0B);border-radius:999px;"></div></div>' +
+      '<p class="ch-note">Earn ' + (20 - chestProgress) + ' more stars to open a chest (+40 🪙).</p>';
+  }
+  wrap.appendChild(chestDiv);
+  if (!dailyUnlocked()){
+    var note = document.createElement('div'); note.className = 'chapter';
+    note.innerHTML = '<p class="ch-note" style="margin:0;">📅 Daily Challenge unlocks at Level 10 — keep going!</p>';
+    wrap.appendChild(note);
+  }
   var chapters = Math.ceil(MAX_LEVEL_SHOWN / 20);
   for (var c = 1; c <= chapters; c++){
     var first = (c - 1) * 20 + 1, last = c * 20;
@@ -960,7 +1168,8 @@ function renderMap(){
     var div = document.createElement('div'); div.className = 'chapter';
     var cleared = 0; for (var l = first; l <= last; l++) if (state.stars[l]) cleared++;
     div.innerHTML = '<h3><span class="ch-name"><span class="ch-dot" style="background:' + info.accent + '"></span>Chapter ' +
-      c + ': ' + info.name + '</span><span class="count">' + cleared + '/20 ⭐</span></h3>';
+      c + ': ' + info.name + '</span><span class="count">' + cleared + '/20 ⭐' +
+      (cleared === 20 ? ' · 🎁 chest +75 ✓' : '') + '</span></h3>';
     var grid = document.createElement('div'); grid.className = 'level-grid';
     for (var lv = first; lv <= last; lv++){
       (function(level){
@@ -1007,6 +1216,11 @@ function startLevel(level, mode, dateStr){
   $('board').classList.toggle('boss', !!data.boss);
   renderHearts(); refreshCoins(); buildBoard();
   show('gameScreen');
+  /* first-session: minimal HUD (no coin clutter) for brand-new players */
+  $('gameScreen').classList.toggle('firstrun',
+    G.mode === 'campaign' && !state.onboarded && level <= 3);
+  refreshGuide();
+  saveMid();
   if (data.boss && G.mode === 'campaign'){
     bossSound();
     var bb = $('bossBanner');
@@ -1045,9 +1259,114 @@ function addTileEl(t){
   var el = document.createElement('div');
   el.className = 'tile d-' + t.dir; el.dataset.key = t.x + ',' + t.y;
   el.innerHTML = '<div class="face">' + arrowSVG(t.dir) + '</div>';
-  el.addEventListener('pointerdown', function(ev){ ev.preventDefault(); onTileTap(t.x, t.y, el); });
+  el.addEventListener('pointerdown', function(ev){ ev.preventDefault(); beginPress(t, el, ev); });
   cellEl(t.x, t.y).appendChild(el);
   t.el = el;
+}
+
+/* ---------- phase 1: press & hold — path preview, drag-off cancels ----------
+   A quick tap still plays exactly as before (the move fires on release,
+   ~instantly). Holding a tile for 180ms first draws its dotted escape path
+   (to the edge, or stopping at the blocker); sliding the finger off the
+   tile before releasing cancels the tap entirely — no heart lost. */
+var press = null, pressTimer = null;
+function beginPress(t, el, ev){
+  if (!G || G.over) return;
+  if (!G.tiles.has(t.x + ',' + t.y)) return; /* stale element (animating out) */
+  if (press) pressCleanup();
+  press = { t: t, el: el, id: (ev && ev.pointerId !== undefined) ? ev.pointerId : null, cancelled: false };
+  squishFace(el);
+  pressTimer = setTimeout(function(){ if (press && !press.cancelled) showPreview(press.t); }, 180);
+  document.addEventListener('pointermove', pressMove);
+  document.addEventListener('pointerup', pressUp);
+  document.addEventListener('pointercancel', pressCancel);
+}
+function pressCleanup(){
+  if (pressTimer){ clearTimeout(pressTimer); pressTimer = null; }
+  hidePreview();
+  document.removeEventListener('pointermove', pressMove);
+  document.removeEventListener('pointerup', pressUp);
+  document.removeEventListener('pointercancel', pressCancel);
+}
+function pressEventOk(ev){
+  return !press || press.id === null || !ev || ev.pointerId === undefined || ev.pointerId === press.id;
+}
+function pointOffTile(ev){
+  if (!press || !ev) return false;
+  var r = press.el.getBoundingClientRect();
+  if (r && r.width > 0 && typeof ev.clientX === 'number'){
+    return ev.clientX < r.left - 8 || ev.clientX > r.right + 8 ||
+           ev.clientY < r.top - 8 || ev.clientY > r.bottom + 8;
+  }
+  /* no layout (headless): fall back to the event target */
+  return !!(ev.target && ev.target !== press.el &&
+            !(press.el.contains && press.el.contains(ev.target)));
+}
+function pressMove(ev){
+  if (!press || !pressEventOk(ev)) return;
+  if (pointOffTile(ev)){ press.cancelled = true; hidePreview(); }
+}
+function pressUp(ev){
+  if (!press || !pressEventOk(ev)) return;
+  var p = press, off = p.cancelled || pointOffTile(ev);
+  pressCleanup(); press = null;
+  if (!off) onTileTap(p.t.x, p.t.y, p.el);
+}
+function pressCancel(){
+  if (!press) return;
+  pressCleanup(); press = null;
+}
+function svgLine(x1, y1, x2, y2, attrs){
+  var svg = $('sightSvg'); if (!svg) return null;
+  var wrap = $('boardWrap').getBoundingClientRect();
+  if (!wrap.width) return null;
+  svg.setAttribute('viewBox', '0 0 ' + wrap.width + ' ' + wrap.height);
+  var line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+  line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+  for (var k in attrs) line.setAttribute(k, attrs[k]);
+  svg.appendChild(line);
+  return line;
+}
+function tileCenter(el){
+  var wrap = $('boardWrap').getBoundingClientRect();
+  var r = el.getBoundingClientRect();
+  return { x: r.left - wrap.left + r.width / 2, y: r.top - wrap.top + r.height / 2, wrap: wrap };
+}
+function showPreview(t){
+  hidePreview();
+  var tile = G && G.tiles.get(t.x + ',' + t.y);
+  if (!tile || !tile.el) return;
+  var c = tileCenter(tile.el); if (!c.wrap.width) return;
+  var blocker = blockerOf(tile);
+  var x2, y2;
+  if (blocker && blocker.el){
+    var b = tileCenter(blocker.el); x2 = b.x; y2 = b.y;
+  } else {
+    x2 = Math.max(0, Math.min(c.wrap.width, c.x + tile.dx * c.wrap.width));
+    y2 = Math.max(0, Math.min(c.wrap.height, c.y + tile.dy * c.wrap.height));
+  }
+  var line = svgLine(c.x, c.y, x2, y2, { 'stroke': 'rgba(36,43,53,.45)', 'stroke-width': 5,
+    'stroke-dasharray': '0.5 10', 'stroke-linecap': 'round', 'id': 'previewLine' });
+  if (line) line.id = 'previewLine';
+}
+function hidePreview(){
+  var p = document.getElementById('previewLine');
+  if (p && p.parentNode) p.parentNode.removeChild(p);
+}
+/* Blocker sightline: a quick red dashed pulse from the tapped tile to the
+   exact tile blocking it, so the player SEES why the tap cost a heart. */
+function showSightline(fromEl, toEl){
+  if (!fromEl || !toEl) return;
+  var a = tileCenter(fromEl), b = tileCenter(toEl);
+  if (!a.wrap.width) return;
+  var line = svgLine(a.x, a.y, b.x, b.y, { 'stroke': '#EF4444', 'stroke-width': 3.5,
+    'stroke-dasharray': '7 6', 'stroke-linecap': 'round', 'class': 'sight-line' });
+  if (!line) return;
+  if (line.animate && !state.settings.reducedMotion)
+    line.animate([{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }],
+                 { duration: 650, easing: 'ease-out' });
+  setTimeout(function(){ if (line.parentNode) line.parentNode.removeChild(line); }, 700);
 }
 function pathClear(t){
   return aePathClear(G.size, function(x, y){ return G.tiles.has(x + ',' + y); }, t);
@@ -1116,6 +1435,20 @@ function animateTileOut(t, el){
   anim.onfinish = function(){ if (el.parentNode) el.parentNode.removeChild(el); };
   setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 650);
 }
+/* First-session guide: pulse the currently-clearable arrow and show the
+   one-line tip during the first 3 campaign levels of a new player. */
+function refreshGuide(){
+  document.querySelectorAll('.tile.guide-pulse').forEach(function(el){ el.classList.remove('guide-pulse'); });
+  var tip = $('guideTip');
+  var active = !!(G && G.mode === 'campaign' && !state.onboarded && G.level <= 3 && !G.over);
+  if (tip) tip.style.display = active ? '' : 'none';
+  if (!active) return;
+  var pick = aePickHint(G.data, G.tiles);
+  if (pick){
+    var t = G.tiles.get(pick.x + ',' + pick.y);
+    if (t && t.el) t.el.classList.add('guide-pulse');
+  }
+}
 function onTileTap(x, y, el){
   if (!G || G.over) return;
   var t = G.tiles.get(x + ',' + y);
@@ -1129,13 +1462,20 @@ function onTileTap(x, y, el){
     popSound();
     animateTileOut(t, el);
     updateToolButtons();
+    refreshGuide();
     if (G.tiles.size === 0){ G.over = true; onWin(false); }
+    else saveMid();
   } else {
     var key = x + ',' + y, now = Date.now();
     if (G.bumpLock[key] && now < G.bumpLock[key]) return; /* one heart per bump */
     G.bumpLock[key] = now + 280;
     knockSound(); vibrate(40);
     var blocker = blockerOf(t);
+    if (blocker && blocker.el) showSightline(el, blocker.el);
+    if (!state.clearTipShown && G.mode === 'campaign' && G.level <= 3){
+      state.clearTipShown = true; saveState();
+      setTimeout(function(){ toast('Clear path = escape! Blocked arrows cost a ❤️'); }, 350);
+    }
     if (!state.settings.reducedMotion && el.animate){
       el.animate([
         { transform:'translate(0px,0px)' },
@@ -1159,13 +1499,17 @@ function onTileTap(x, y, el){
     if (state.shield && !G.shieldUsed){
       G.shieldUsed = true; state.shield = false; saveState(); renderHearts();
       toast('🛡️ Shield saved your heart!');
+      saveMid();
     } else {
       G.hearts--;
       heartSound(); pulseHearts(); renderHearts();
       if (G.hearts <= 0){
         G.over = true;
         state.hotStreak = 0; saveState();
+        clearMid(); /* a dead board is not resumable */
         setTimeout(function(){ $('failModal').classList.add('open'); }, 400);
+      } else {
+        saveMid();
       }
     }
   }
@@ -1173,11 +1517,17 @@ function onTileTap(x, y, el){
 function updateToolButtons(){
   $('undoBtn').disabled = !G || G.history.length === 0;
   $('hintBtn').disabled = !G || G.tiles.size === 0;
+  /* staggered unlock: Hint appears from Level 4 */
+  $('hintBtn').style.display = hintUnlocked() ? '' : 'none';
 }
 
 /* ---------- tools ---------- */
 function spend(n){
-  if (state.coins < n){ toast('Not enough coins 🪙 — clear levels to earn more'); openShop(); return false; }
+  if (state.coins < n){
+    toast('Not enough coins 🪙 — clear levels to earn more');
+    if (shopUnlocked()) openShop();
+    return false;
+  }
   state.coins -= n; saveState(); refreshCoins(); return true;
 }
 $('hintBtn').addEventListener('click', function(){
@@ -1199,11 +1549,14 @@ $('undoBtn').addEventListener('click', function(){
   G.tiles.set(t.x + ',' + t.y, t);
   addTileEl(t);
   updateToolButtons();
+  refreshGuide();
+  saveMid();
 });
 $('heartBtn').addEventListener('click', function(){
   if (!G || G.over) return;
   if (!spend(COSTS.hearts)) return;
   G.hearts += 2; renderHearts(); toast('+2 hearts ❤️');
+  saveMid();
 });
 $('skipBtn').addEventListener('click', function(){
   if (!G || G.over) return;
@@ -1214,7 +1567,18 @@ $('skipBtn').addEventListener('click', function(){
 /* ---------- win / fail ---------- */
 function onWin(skipped){
   G.over = true;
+  clearMid(); /* a finished board is never resumable */
+  if (G.mode === 'challenge'){
+    /* Friend-challenge boards are one-off: no campaign stars, coins or
+       counters change — just the glory. */
+    var cw = { challenge:true, skipped:skipped, perfect:(!skipped && G.mistakes === 0),
+               earn:0, chest:false, milestone:false, isDaily:false,
+               stars: (!skipped && G.mistakes === 0) ? 3 : (G.hearts >= 1 ? 2 : 1) };
+    setTimeout(function(){ openWinModal(cw); }, state.settings.reducedMotion ? 60 : 180);
+    return;
+  }
   var isDaily = G.mode === 'daily';
+  if (isDaily){ lastDailyHearts = G.hearts; lastDailyDate = G.dateStr; }
   var perfect = !skipped && G.mistakes === 0;
   var oldCoins = state.coins;
   var earn = 0, chest = false, milestone = false;
@@ -1228,6 +1592,10 @@ function onWin(skipped){
     if (skipped) stars = 1;
     if (stars > (state.stars[G.level] || 0)) state.stars[G.level] = stars;
     if (G.level >= state.unlocked) state.unlocked = G.level + 1;
+    if (G.level >= 3) state.onboarded = true; /* first-session phase complete */
+    if (first && G.level === 2 && !state.themeGiftGiven){
+      state.themeGiftGiven = true; pendingGift = true; /* free Candy Jelly after Level 2 */
+    }
     if (first){
       earn += G.data.boss ? 30 : 10;
       if (perfect) earn += 5;
@@ -1244,6 +1612,7 @@ function onWin(skipped){
   }
   state.coins += earn;
   saveState();
+  checkUnlocks();
   setCoinDisplay(oldCoins); /* display catches up via the coin-flight tick-up */
   var w = { skipped:skipped, perfect:perfect, earn:earn, chest:chest,
             milestone:milestone, isDaily:isDaily, stars:stars };
@@ -1292,25 +1661,34 @@ function tickCoins(from, to, done){
   }
   requestAnimationFrame(step);
 }
-var pendingLinkPrompt = false, pendingAfterWin = null;
+var pendingLinkPrompt = false, pendingAfterWin = null, pendingGift = false;
 function openWinModal(w){
   winSound();
-  $('winTitle').textContent = w.isDaily ? '📅 Daily Complete!' :
-    (G.data.boss ? '👑 Boss Beaten!' : '🎉 Level Clear!');
+  $('winTitle').textContent = w.challenge ? '🏆 Challenge Cleared!' :
+    (w.isDaily ? '📅 Daily Complete!' :
+    (G.data.boss ? '👑 Boss Beaten!' : '🎉 Level Clear!'));
   $('winStars').innerHTML = [1,2,3].map(function(i){
     return '<span class="' + (i <= w.stars ? '' : 'off') + '" style="animation-delay:' + ((i - 1) * 0.16) + 's">★</span>';
   }).join('');
-  $('winEarn').textContent = '+' + w.earn + ' 🪙' +
+  $('winEarn').textContent = w.challenge ? '🏆 Challenge complete!' :
+    ('+' + w.earn + ' 🪙' +
     (w.milestone ? ' (includes 🎁 milestone chest +75)' : '') +
-    (w.chest ? ' · 🎁 hot-streak chest +30' : '');
-  $('winMsg').textContent = w.skipped ? 'Level skipped.' :
-    (w.perfect ? 'Perfect clear — no mistakes!' : 'Cleared with ' + G.mistakes + ' mistake' + (G.mistakes > 1 ? 's' : '') + '.');
-  $('winStreak').textContent = w.chest ? '🎁 Chest opened: +30 🪙 and a 🛡️ Shield for your next level!' :
-    (state.shield ? '🛡️ Shield ready for your next level' : '🔥 Hot Streak: ' + state.hotStreak + '/5 perfect clears');
-  $('nextBtn').textContent = w.isDaily ? '🏠 Done' : 'Next Level ▶';
+    (w.chest ? ' · 🎁 hot-streak chest +30' : ''));
+  $('winMsg').textContent = w.challenge ? 'You beat your friend\'s board!' :
+    (w.skipped ? 'Level skipped.' :
+    (w.perfect ? 'Perfect clear — no mistakes!' : 'Cleared with ' + G.mistakes + ' mistake' + (G.mistakes > 1 ? 's' : '') + '.'));
+  $('winStreak').textContent = w.challenge ? 'Send a challenge back — pick any level you\'ve cleared!' :
+    (w.chest ? '🎁 Chest opened: +30 🪙 and a 🛡️ Shield for your next level!' :
+    (state.shield ? '🛡️ Shield ready for your next level' : '🔥 Hot Streak: ' + state.hotStreak + '/5 perfect clears'));
+  $('nextBtn').textContent = (w.isDaily || w.challenge) ? '🏠 Done' : 'Next Level ▶';
+  $('winShareBtn').style.display = w.isDaily ? '' : 'none';
+  $('winChallengeBtn').style.display = (w.isDaily || w.challenge) ? 'none' : '';
   $('winModal').classList.add('open');
   burstConfetti(G.data.boss ? 60 : 32);
-  if (!w.isDaily && !isSignedIn && G.level >= 5 && !state.linkPromptShown){
+  /* Link prompt moved later (was Level 5): after Chapter 1 (Level 20)
+     or a 3-day streak, whichever comes first — and only once. */
+  if (!w.isDaily && !w.challenge && !isSignedIn && !state.linkPromptShown &&
+      (G.level >= 20 || state.streak >= 3)){
     state.linkPromptShown = true; saveState(); pendingLinkPrompt = true;
   }
 }
@@ -1342,25 +1720,55 @@ function afterWinAction(fn){
   }
   fn();
 }
-$('nextBtn').addEventListener('click', function(){
+/* Closing the win modal runs the Level-2 theme gift first (if queued),
+   then the link prompt (if queued), then the chosen action. */
+function closeWin(fn){
   $('winModal').classList.remove('open');
-  var wasDaily = G.mode === 'daily';
-  afterWinAction(function(){
-    if (wasDaily){ renderHome(); show('homeScreen'); }
+  if (pendingGift){
+    pendingGift = false; pendingAfterWin = fn;
+    if (state.themesOwned.indexOf('candy') < 0) state.themesOwned.push('candy');
+    saveState();
+    $('giftModal').classList.add('open');
+    return;
+  }
+  afterWinAction(fn);
+}
+function closeGift(){
+  $('giftModal').classList.remove('open');
+  var fn = pendingAfterWin; pendingAfterWin = null;
+  if (fn) afterWinAction(fn);
+}
+$('giftEquipBtn').addEventListener('click', function(){
+  state.theme = 'candy'; applyTheme(); saveState();
+  toast('🎨 Candy Jelly equipped!');
+  closeGift();
+});
+$('giftLaterBtn').addEventListener('click', function(){ closeGift(); });
+$('nextBtn').addEventListener('click', function(){
+  var wasDaily = G.mode === 'daily', wasChallenge = G.mode === 'challenge';
+  closeWin(function(){
+    if (wasDaily || wasChallenge){ renderHome(); show('homeScreen'); }
     else startLevel(G.level + 1);
   });
 });
 $('winReplayBtn').addEventListener('click', function(){
-  $('winModal').classList.remove('open');
-  startLevel(G.level, G.mode, G.dateStr);
+  closeWin(function(){ startLevel(G.level, G.mode, G.dateStr); });
 });
 $('winMapBtn').addEventListener('click', function(){
-  $('winModal').classList.remove('open');
-  var wasDaily = G.mode === 'daily';
-  afterWinAction(function(){
-    if (wasDaily){ renderDaily(); show('dailyScreen'); }
+  var wasDaily = G.mode === 'daily', wasChallenge = G.mode === 'challenge';
+  closeWin(function(){
+    if (wasChallenge){ renderHome(); show('homeScreen'); }
+    else if (wasDaily){ renderDaily(); show('dailyScreen'); }
     else { renderMap(); show('mapScreen'); }
   });
+});
+$('winShareBtn').addEventListener('click', function(){
+  doShare(dailyShareText(), '📋 Result copied — paste it anywhere!');
+});
+$('winChallengeBtn').addEventListener('click', function(){
+  var link = gameUrl() + '?challenge=' + G.level;
+  doShare('🤝 I challenge you to clear Level ' + G.level + ' in Arrow Escape! ' + link,
+          '🤝 Challenge link copied — send it to a friend!');
 });
 $('linkGoBtn').addEventListener('click', function(){
   $('linkModal').classList.remove('open'); pendingAfterWin = null;
@@ -1380,6 +1788,7 @@ $('reviveBtn').addEventListener('click', function(){
   if (!spend(COSTS.revive)) return;
   $('failModal').classList.remove('open');
   G.hearts += 3; G.over = false; renderHearts(); toast('Revived! +3 hearts ❤️');
+  saveMid();
 });
 $('restartBtn').addEventListener('click', function(){
   $('failModal').classList.remove('open');
@@ -1388,10 +1797,12 @@ $('restartBtn').addEventListener('click', function(){
 $('failMapBtn').addEventListener('click', function(){
   $('failModal').classList.remove('open');
   if (G.mode === 'daily'){ renderDaily(); show('dailyScreen'); }
+  else if (G.mode === 'challenge'){ renderHome(); show('homeScreen'); }
   else { renderMap(); show('mapScreen'); }
 });
 $('gameBack').addEventListener('click', function(){
   if (G && G.mode === 'daily'){ renderDaily(); show('dailyScreen'); }
+  else if (G && G.mode === 'challenge'){ renderHome(); show('homeScreen'); }
   else { renderMap(); show('mapScreen'); }
 });
 
@@ -1420,6 +1831,7 @@ function renderDaily(){
     '<p>One fresh puzzle every day · ' + data.size + '×' + data.size + ' board · ' + data.hearts +
     ' hearts · reward 🪙 ' + DAILY_REWARD + (done ? ' · ✓ completed today' : '') + '</p>';
   $('dailyPlayBtn').textContent = done ? "↻ Replay Today's Puzzle" : "▶ Play Today's Challenge";
+  $('dailyShareBtn').style.display = done ? '' : 'none';
   $('calTitle').textContent = MONTHS[now.getMonth()] + ' ' + now.getFullYear();
   var grid = $('calGrid'); grid.innerHTML = '';
   DOW.forEach(function(d){
@@ -1448,10 +1860,14 @@ $('dailyPlayBtn').addEventListener('click', function(){
   var now = new Date();
   startLevel(dailyLevelFor(now), 'daily', todayStr(now));
 });
+$('dailyShareBtn').addEventListener('click', function(){
+  doShare(dailyShareText(), '📋 Result copied — paste it anywhere!');
+});
 
 /* ---------- shop (coin packs + tile themes) ---------- */
 var shopReturn = 'homeScreen';
 function openShop(){
+  if (!shopUnlocked()){ toast('🛒 Shop unlocks at Level 8 — keep playing!'); return; }
   shopReturn = (currentScreen && currentScreen !== 'shopScreen') ? currentScreen : 'homeScreen';
   renderShop(); show('shopScreen');
 }
@@ -1665,9 +2081,22 @@ $('signOutBtn').addEventListener('click', function(){
 window.gameToast = toast;
 
 /* ---------- init ---------- */
+function challengeParam(){
+  try{
+    var m = /[?&]challenge=(\d+)/.exec(location.search || '');
+    if (m){
+      var n = parseInt(m[1], 10);
+      if (n >= 1 && n <= MAX_LEVEL_SHOWN) return n;
+    }
+  }catch(e){}
+  return 0;
+}
 applyTheme();
 applySettings();
 renderHome();
+var cpLevel = challengeParam();
+if (cpLevel) startLevel(cpLevel, 'challenge');
+else if (FRESH_PROFILE) startLevel(1); /* brand-new players drop straight into Level 1 */
 })();
 
 </script>
