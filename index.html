@@ -23,7 +23,11 @@
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   html,body{margin:0;padding:0;color:var(--ink);
     font-family:"Nunito","Arial Rounded MT Bold","Hiragino Maru Gothic ProN",ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    touch-action:none; user-select:none; -webkit-user-select:none; overscroll-behavior:none;}
+    touch-action:none; user-select:none; -webkit-user-select:none; overscroll-behavior:none;
+    /* The game UI is a fixed, hand-tuned layout: never let the phone's
+       system font size / browser text boosting inflate the text, or
+       labels wrap and split mid-word on mobile (Jone, 2026-11-30). */
+    -webkit-text-size-adjust:100%; text-size-adjust:100%;}
   body{background:var(--bg);}
   body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
     background:
@@ -39,7 +43,7 @@
   .scrollable{overflow-y:auto;flex:1;min-height:0;touch-action:pan-y;padding-bottom:10px;}
 
   /* ---------- generic ---------- */
-  .coinbar{display:inline-flex;align-items:center;gap:6px;
+  .coinbar{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
     background:linear-gradient(135deg,#FFD34D 0%,#F5A80B 60%,#E8930C 100%);color:#fff;
     border-radius:999px;padding:6px 13px;font-weight:900;font-size:17px;font-family:"Nunito",sans-serif;
     text-shadow:0 1px 2px rgba(120,70,0,.45);
@@ -57,14 +61,14 @@
   .btn-soft{background:var(--card);border:2px solid var(--line);color:var(--ink);
     box-shadow:0 4px 0 #D9DEE7, 0 8px 16px rgba(36,43,53,.06);}
   .btn-soft:active{transform:translateY(3px);box-shadow:0 1px 0 #D9DEE7, 0 4px 8px rgba(36,43,53,.06);}
-  .btn-huge{font-size:24px;padding:19px 18px;border-radius:22px;min-height:68px;}
+  .btn-huge{font-size:24px;padding:19px 18px;border-radius:22px;min-height:68px;white-space:nowrap;}
   .btn[disabled]{opacity:.45;pointer-events:none;}
   .cost{font-size:12px;font-weight:700;opacity:.9;display:flex;align-items:center;gap:3px;font-family:"Nunito",sans-serif;}
   .sec-title{font-family:"Fredoka","Nunito",sans-serif;font-size:19px;font-weight:600;margin:16px 2px 4px;}
 
   /* ---------- home ---------- */
   #homeScreen{align-items:stretch;text-align:center;}
-  .logo{font-family:"Fredoka","Nunito",sans-serif;font-size:56px;font-weight:700;letter-spacing:-.5px;margin:22px 0 2px;line-height:1.02;color:var(--ink);}
+  .logo{font-family:"Fredoka","Nunito",sans-serif;font-size:56px;font-weight:700;letter-spacing:-.5px;margin:22px 0 2px;line-height:1.02;color:var(--ink);white-space:nowrap;}
   .logo .lg-arrow{color:var(--coral);}
   .logo .a2{color:var(--blue);} .logo .a3{color:var(--gold);} .logo .a4{color:#10B981;}
   .tagline{color:var(--muted);font-weight:800;margin-bottom:18px;}
@@ -903,6 +907,11 @@ function startMusic(){
     musicNodes = { g: g, timer: null, nextAt: AC.currentTime + 0.1, step: 0 };
     var tick = function(){
       if (!musicNodes || !AC) return;
+      /* If the tab was backgrounded or the context suspended, nextAt can
+         be far in the past and the loop below would schedule a burst of
+         thousands of catch-up notes at once — a freeze + noise blast on
+         return. Snap the schedule forward instead. */
+      if (musicNodes.nextAt < AC.currentTime - 0.25) musicNodes.nextAt = AC.currentTime + 0.05;
       var ahead = AC.currentTime + 0.7;
       while (musicNodes.nextAt < ahead){
         var t = Math.max(musicNodes.nextAt, AC.currentTime + 0.05);
