@@ -293,6 +293,39 @@ function aeGenerateLevel(level){
            chapter: p.chapter, chapterName: p.chapterName, tiles: placed, solution: solution };
 }
 
+/* Is tile t's exit path currently clear? `present(x, y)` reports whether a
+   tile occupies that cell right now. This is the single clearance rule used
+   by the verifier, the hint picker and (via delegation) the live game. */
+function aePathClear(size, present, t){
+  var cx = t.x + t.dx, cy = t.y + t.dy;
+  while (cx >= 0 && cx < size && cy >= 0 && cy < size){
+    if (present(cx, cy)) return false;
+    cx += t.dx; cy += t.dy;
+  }
+  return true;
+}
+
+/* Pick the tile a Hint should highlight. NEVER returns a blocked tile:
+   candidates are checked with aePathClear against the CURRENT board.
+   Prefers the earliest tile in the stored solution order that is still on
+   the board AND currently clear; falls back to any currently-clear tile.
+   tilesByKey: Map of "x,y" -> tile (each tile has x, y, dx, dy).
+   Returns {x, y} or null when no tile is currently removable. */
+function aePickHint(levelData, tilesByKey){
+  function present(x, y){ return tilesByKey.has(x + ',' + y); }
+  var i, s, t;
+  for (i = 0; i < levelData.solution.length; i++){
+    s = levelData.solution[i];
+    t = tilesByKey.get(s.x + ',' + s.y);
+    if (t && aePathClear(levelData.size, present, t)) return { x: s.x, y: s.y };
+  }
+  var found = null;
+  tilesByKey.forEach(function(tile){
+    if (!found && aePathClear(levelData.size, present, tile)) found = { x: tile.x, y: tile.y };
+  });
+  return found;
+}
+
 /* Replay a stored solution on a tile list; true only if every step is a
    legal removal and the board ends empty. Used by the Node test. */
 function aeVerifySolution(levelData){
@@ -300,15 +333,12 @@ function aeVerifySolution(levelData){
   var grid = new Map();
   levelData.tiles.forEach(function(t){ grid.set(t.x + ',' + t.y, t); });
   if (levelData.solution.length !== levelData.tiles.length) return false;
+  function present(x, y){ return grid.has(x + ',' + y); }
   for (var i = 0; i < levelData.solution.length; i++){
     var s = levelData.solution[i];
     var t = grid.get(s.x + ',' + s.y);
     if (!t) return false;
-    var cx = t.x + t.dx, cy = t.y + t.dy;
-    while (cx >= 0 && cx < size && cy >= 0 && cy < size){
-      if (grid.has(cx + ',' + cy)) return false;
-      cx += t.dx; cy += t.dy;
-    }
+    if (!aePathClear(size, present, t)) return false;
     grid.delete(s.x + ',' + s.y);
   }
   return grid.size === 0;
@@ -505,12 +535,7 @@ function addTileEl(t){
   t.el = el;
 }
 function pathClear(t){
-  var cx = t.x + t.dx, cy = t.y + t.dy;
-  while (cx >= 0 && cx < G.size && cy >= 0 && cy < G.size){
-    if (G.tiles.has(cx + ',' + cy)) return false;
-    cx += t.dx; cy += t.dy;
-  }
-  return true;
+  return aePathClear(G.size, function(x, y){ return G.tiles.has(x + ',' + y); }, t);
 }
 function onTileTap(x, y, el){
   if (!G || G.over) return;
@@ -553,16 +578,14 @@ function spend(n){
 }
 $('hintBtn').addEventListener('click', function(){
   if (!G || G.over) return;
-  // First solution step whose tile is still on the board is always removable.
-  var step = null;
-  for (var i = 0; i < G.data.solution.length; i++){
-    var s = G.data.solution[i];
-    if (G.tiles.has(s.x + ',' + s.y)){ step = s; break; }
-  }
+  // Pick with a LIVE clearance check against the current board: the hinted
+  // tile's exit path is verified clear at this moment (aePickHint), never
+  // merely inferred from the stored solution order.
+  var step = aePickHint(G.data, G.tiles);
   if (!step) return;
   if (!spend(COSTS.hint)) return;
   var t = G.tiles.get(step.x + ',' + step.y);
-  if (t.el){ t.el.classList.add('hint-pulse'); setTimeout(function(){ t.el && t.el.classList.remove('hint-pulse'); }, 1700); }
+  if (t && t.el){ t.el.classList.add('hint-pulse'); setTimeout(function(){ t.el && t.el.classList.remove('hint-pulse'); }, 1700); }
 });
 $('undoBtn').addEventListener('click', function(){
   if (!G || G.over || !G.history.length) return;
@@ -681,6 +704,7 @@ if (window.FIREBASE_CONFIG) {
 
     const app = initializeApp(window.FIREBASE_CONFIG);
     const auth = getAuth(app);
+    try { auth.useDeviceLanguage(); } catch (e) { /* default locale is fine */ }
     const db = getFirestore(app);
     let confirmation = null;
     let recaptcha = null;
@@ -701,18 +725,35 @@ if (window.FIREBASE_CONFIG) {
       phone: () => {},
       sendCode: async (phone) => {
         try {
-          if (!recaptcha) {
-            recaptcha = new RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' });
-          }
+          // Fresh invisible reCAPTCHA for every attempt: a verifier that was
+          // already rendered/consumed (or left over from a failed attempt)
+          // makes signInWithPhoneNumber fail, so clear and recreate it, and
+          // explicitly render it before requesting the code.
+          if (recaptcha) { try { recaptcha.clear(); } catch (e) {} recaptcha = null; }
+          confirmation = null;
+          recaptcha = new RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' });
+          await recaptcha.render();
           confirmation = await signInWithPhoneNumber(auth, phone, recaptcha);
           window.gameToast && window.gameToast('Code sent — check your SMS');
-        } catch (e) { window.gameToast && window.gameToast('Could not send code — check the number'); }
+        } catch (e) {
+          // Surface the real Firebase error instead of hiding it.
+          console.error('Phone sign-in: could not send code:', e && e.code, e);
+          // Reset state so a retry works without reloading the page.
+          confirmation = null;
+          if (recaptcha) { try { recaptcha.clear(); } catch (err) {} recaptcha = null; }
+          const code = (e && e.code) ? ' (' + e.code + ')' : '';
+          window.gameToast && window.gameToast('Could not send code' + code + ' — check the number');
+        }
       },
       confirmCode: async (code) => {
         try {
           if (confirmation) await confirmation.confirm(code);
           else window.gameToast && window.gameToast('Send the code first');
-        } catch (e) { window.gameToast && window.gameToast('Wrong code — try again'); }
+        } catch (e) {
+          console.error('Phone sign-in: could not confirm code:', e && e.code, e);
+          const ec = (e && e.code) ? ' (' + e.code + ')' : '';
+          window.gameToast && window.gameToast('Wrong code' + ec + ' — try again');
+        }
       },
       signOut: async () => { try { await signOut(auth); } catch (e) {} }
     };
