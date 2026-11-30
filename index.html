@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Arrow Escape</title>
+<style>
+  :root{
+    --bg:#F4F5F7; --board:#FFFFFF; --border:#E2E6EE; --slot:#EBEEF4;
+    --coral:#FF5A5F; --teal:#00B4D8; --amber:#FFB703; --indigo:#6C5CE7; --mint:#2EC4B6;
+    --error:#FF2E4C; --gold:#F59E0B; --goldbg:#FFFBEB; --ink:#1F2937; --muted:#6B7280;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    touch-action:none; user-select:none; -webkit-user-select:none; overscroll-behavior:none;}
+  #frame{max-width:430px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;
+    padding:calc(10px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom));}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit;}
+  .screen{display:none;flex-direction:column;flex:1;}
+  .screen.active{display:flex;}
+
+  /* ---------- generic ---------- */
+  .coinbar{display:inline-flex;align-items:center;gap:6px;background:var(--goldbg);
+    border:2px solid var(--gold);border-radius:999px;padding:4px 12px;font-weight:800;font-size:16px;}
+  .coinbar .plus{background:var(--gold);color:#fff;border-radius:50%;width:22px;height:22px;
+    font-size:16px;line-height:1;display:inline-flex;align-items:center;justify-content:center;}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:16px;
+    font-weight:800;font-size:17px;padding:14px 18px;min-height:52px;transition:transform .08s;}
+  .btn:active{transform:scale(.96);}
+  .btn-primary{background:var(--indigo);color:#fff;box-shadow:0 4px 0 #4E3EC7;font-size:22px;padding:16px 18px;}
+  .btn-gold{background:var(--gold);color:#fff;box-shadow:0 4px 0 #D99800;}
+  .btn-soft{background:#fff;border:2px solid var(--border);box-shadow:0 3px 0 var(--border);}
+  .btn[disabled]{opacity:.45;pointer-events:none;}
+  .cost{font-size:12px;font-weight:700;opacity:.85;display:flex;align-items:center;gap:3px;}
+
+  /* ---------- home ---------- */
+  #homeScreen{align-items:stretch;text-align:center;}
+  .logo{font-size:52px;font-weight:900;letter-spacing:-1px;margin:26px 0 2px;line-height:1;}
+  .logo .a1{color:var(--coral);} .logo .a2{color:var(--teal);} .logo .a3{color:var(--amber);} .logo .a4{color:var(--indigo);}
+  .tagline{color:var(--muted);font-weight:600;margin-bottom:20px;}
+  .home-top{display:flex;justify-content:flex-end;margin-bottom:6px;}
+  .home-card{background:#fff;border:2px solid var(--border);border-radius:20px;padding:14px;margin:10px 0;text-align:left;}
+  .home-card h3{margin:0 0 6px;font-size:15px;}
+  .home-card p{margin:0;color:var(--muted);font-size:13px;font-weight:600;}
+  .auth-area{margin-top:auto;padding-top:14px;}
+  .auth-row{display:flex;gap:10px;}
+  .auth-row .btn{flex:1;font-size:15px;padding:12px 8px;}
+  .auth-note{color:var(--muted);font-size:13px;font-weight:700;margin-bottom:8px;}
+  .phone-panel{display:none;background:#fff;border:2px solid var(--border);border-radius:16px;padding:12px;margin-top:10px;text-align:left;}
+  .phone-panel.open{display:block;}
+  .phone-panel input{width:100%;font-size:16px;padding:11px;border:2px solid var(--border);border-radius:10px;margin:6px 0;user-select:text;-webkit-user-select:text;touch-action:auto;}
+  .phone-panel .btn{width:100%;margin-top:6px;min-height:46px;font-size:15px;}
+
+  /* ---------- map ---------- */
+  .topbar{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+  .topbar .title{font-size:20px;font-weight:900;flex:1;text-align:center;}
+  .icon-btn{width:46px;height:46px;border-radius:14px;background:#fff;border:2px solid var(--border);
+    font-size:20px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 var(--border);flex:none;}
+  .chapter{background:#fff;border:2px solid var(--border);border-radius:18px;padding:12px;margin-bottom:12px;}
+  .chapter h3{margin:0 0 10px;font-size:16px;display:flex;justify-content:space-between;align-items:center;}
+  .chapter h3 span{color:var(--muted);font-size:12px;font-weight:700;}
+  .level-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;}
+  .lvl{position:relative;aspect-ratio:1;border-radius:14px;font-weight:900;font-size:17px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:56px;}
+  .lvl.open{background:var(--slot);border:2px solid var(--border);box-shadow:0 3px 0 var(--border);}
+  .lvl.done{background:var(--mint);color:#fff;box-shadow:0 3px 0 #1F9B8F;}
+  .lvl.boss{border-color:var(--amber);}
+  .lvl.locked{background:#F1F2F5;color:#B6BCC8;}
+  .lvl .stars{font-size:9px;line-height:1;color:var(--amber);letter-spacing:-1px;}
+  .lvl.done .stars{color:#FFE9A8;}
+
+  /* ---------- game ---------- */
+  .hud{display:flex;align-items:center;gap:8px;}
+  .hud .lvl-label{font-weight:900;font-size:18px;flex:1;text-align:center;}
+  .hearts{font-size:19px;letter-spacing:1px;min-width:76px;text-align:center;}
+  #boardWrap{flex:1;display:flex;align-items:center;justify-content:center;padding:14px 0;}
+  #board{background:var(--board);border:2px solid var(--border);border-radius:22px;padding:10px;
+    display:grid;gap:6px;box-shadow:0 6px 24px rgba(31,41,55,.07);width:100%;}
+  .cell{position:relative;border-radius:12px;background:transparent;aspect-ratio:1;}
+  .cell .slotbg{position:absolute;inset:0;background:var(--slot);border-radius:12px;}
+  .tile{position:absolute;inset:0;border-radius:12px;display:flex;align-items:center;justify-content:center;
+    color:#fff;font-weight:900;cursor:pointer;will-change:transform,opacity;z-index:2;}
+  .tile svg{width:62%;height:62%;pointer-events:none;filter:drop-shadow(0 1px 0 rgba(0,0,0,.15));}
+  .tile.hint-pulse{animation:pulse .55s ease-in-out infinite alternate;z-index:3;}
+  @keyframes pulse{from{box-shadow:0 0 0 0 rgba(245,158,11,.0);}to{box-shadow:0 0 0 5px rgba(245,158,11,.85);}}
+  .tile.shake{animation:shake .3s;}
+  @keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-5px);}75%{transform:translateX(5px);}}
+  .bottombar{display:flex;gap:8px;}
+  .tool-btn{flex:1;background:#fff;border:2px solid var(--border);border-radius:16px;box-shadow:0 3px 0 var(--border);
+    padding:9px 4px;display:flex;flex-direction:column;align-items:center;gap:1px;font-weight:800;font-size:14px;min-height:58px;justify-content:center;}
+  .tool-btn .cost{color:var(--gold);}
+  .tool-btn[disabled]{opacity:.45;}
+
+  /* ---------- modals ---------- */
+  .overlay{position:fixed;inset:0;background:rgba(24,26,32,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:20px;}
+  .overlay.open{display:flex;}
+  .modal{background:#fff;border-radius:24px;padding:24px 20px;width:100%;max-width:360px;text-align:center;
+    animation:pop .22s ease-out;}
+  @keyframes pop{from{transform:scale(.9);opacity:0;}to{transform:scale(1);opacity:1;}}
+  .modal h2{margin:0 0 6px;font-size:26px;}
+  .modal .big-stars{font-size:40px;color:var(--amber);letter-spacing:4px;margin:6px 0;}
+  .modal .big-stars .off{color:#E5E7EB;}
+  .modal p{color:var(--muted);font-weight:600;margin:6px 0 14px;}
+  .modal .btn{width:100%;margin-top:9px;}
+  .earn-line{font-size:19px;font-weight:900;color:var(--gold);margin:8px 0;}
+  .pack{display:flex;align-items:center;justify-content:space-between;background:var(--bg);
+    border:2px solid var(--border);border-radius:16px;padding:12px 14px;margin-top:9px;width:100%;text-align:left;}
+  .pack .amt{font-weight:900;font-size:17px;}
+  .pack .price{background:var(--gold);color:#fff;font-weight:800;border-radius:10px;padding:8px 14px;}
+  #toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:#fff;font-weight:700;font-size:14px;padding:11px 18px;border-radius:999px;
+    opacity:0;pointer-events:none;transition:all .25s;z-index:99;max-width:88vw;text-align:center;}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+<div id="frame">
+
+  <!-- ================= HOME ================= -->
+  <section id="homeScreen" class="screen active">
+    <div class="home-top"><span class="coinbar">🪙 <span class="coinCount">150</span> <button class="plus" id="coinPlusHome">+</button></span></div>
+    <div class="logo"><span class="a1">➤</span> Arrow<br><span class="a2">Esc</span><span class="a3">a</span><span class="a4">pe</span></div>
+    <div class="tagline">Tap the arrows. Clear the board.</div>
+    <button class="btn btn-primary" id="playBtn">▶ &nbsp;Play</button>
+    <div class="home-card">
+      <h3>🗺️ Progress</h3>
+      <p id="progressText">Level 1 · Chapter 1: Meadow</p>
+    </div>
+    <button class="btn btn-gold" id="dailyBtn">🎁 Claim Daily Reward</button>
+    <div class="auth-area">
+      <div class="auth-note" id="authStatus">👤 Playing as Guest — progress saved on this device</div>
+      <div class="auth-row" id="authButtons">
+        <button class="btn btn-soft" id="googleBtn">Google Sign-In</button>
+        <button class="btn btn-soft" id="phoneBtn">📱 Phone Sign-In</button>
+      </div>
+      <button class="btn btn-soft" id="signOutBtn" style="display:none;width:100%;">Sign Out</button>
+      <div class="phone-panel" id="phonePanel">
+        <label style="font-weight:700;font-size:14px;">Phone number (with country code)</label>
+        <input id="phoneInput" type="tel" placeholder="+8801XXXXXXXXX" autocomplete="tel">
+        <button class="btn btn-primary" id="sendCodeBtn" style="font-size:15px;">Send Code</button>
+        <label style="font-weight:700;font-size:14px;">Verification code</label>
+        <input id="codeInput" type="numeric" inputmode="numeric" placeholder="6-digit code" autocomplete="one-time-code">
+        <button class="btn btn-gold" id="confirmCodeBtn">Confirm &amp; Sign In</button>
+        <div id="recaptcha-container"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= LEVEL MAP ================= -->
+  <section id="mapScreen" class="screen">
+    <div class="topbar">
+      <button class="icon-btn" id="mapBack">←</button>
+      <div class="title">Levels</div>
+      <span class="coinbar">🪙 <span class="coinCount">150</span></span>
+    </div>
+    <div id="chapterList" style="overflow-y:auto;padding-bottom:8px;"></div>
+  </section>
+
+  <!-- ================= GAME ================= -->
+  <section id="gameScreen" class="screen">
+    <div class="hud">
+      <button class="icon-btn" id="gameBack">←</button>
+      <div class="lvl-label" id="lvlLabel">Level 1</div>
+      <div class="hearts" id="heartsBox">❤️❤️❤️</div>
+      <span class="coinbar">🪙 <span class="coinCount">150</span> <button class="plus" id="coinPlusGame">+</button></span>
+    </div>
+    <div id="boardWrap"><div id="board"></div></div>
+    <div class="bottombar">
+      <button class="tool-btn" id="hintBtn">💡 Hint<span class="cost">🪙 25</span></button>
+      <button class="tool-btn" id="undoBtn">↩️ Undo<span class="cost">🪙 15</span></button>
+      <button class="tool-btn" id="heartBtn">❤️ +2 Hearts<span class="cost">🪙 40</span></button>
+      <button class="tool-btn" id="skipBtn">⏭️ Skip<span class="cost">🪙 100</span></button>
+    </div>
+  </section>
+</div>
+
+<!-- ================= WIN MODAL ================= -->
+<div class="overlay" id="winModal">
+  <div class="modal">
+    <h2>🎉 Level Clear!</h2>
+    <div class="big-stars" id="winStars">★★★</div>
+    <div class="earn-line" id="winEarn">+15 🪙</div>
+    <p id="winMsg">Perfect clear!</p>
+    <button class="btn btn-primary" id="nextBtn">Next Level ▶</button>
+    <button class="btn btn-soft" id="winMapBtn">Level Map</button>
+  </div>
+</div>
+
+<!-- ================= FAIL MODAL ================= -->
+<div class="overlay" id="failModal">
+  <div class="modal">
+    <h2>💔 Out of Hearts</h2>
+    <p>The arrows are stuck. Revive and keep this board, or restart the level for free.</p>
+    <button class="btn btn-gold" id="reviveBtn">❤️ Revive · +3 Hearts<span class="cost">🪙 50</span></button>
+    <button class="btn btn-soft" id="restartBtn">↩️ Restart Free</button>
+    <button class="btn btn-soft" id="failMapBtn">Level Map</button>
+  </div>
+</div>
+
+<!-- ================= SHOP MODAL ================= -->
+<div class="overlay" id="shopModal">
+  <div class="modal">
+    <h2>🪙 Coin Shop</h2>
+    <p>Coins are only for hints, hearts and skips — never cashable.</p>
+    <div id="packList"></div>
+    <button class="btn btn-soft" id="shopClose">Close</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="firebase-config.js"></script>
+
+<script>
+/* ==GENERATOR-BEGIN== */
+/* Arrow Escape — deterministic reverse-generation level builder.
+   Pure logic, no DOM. Shared verbatim with test-generator.js.
+   Placement rule: arrows are placed one by one; a new arrow may only be
+   placed if its exit path is currently clear of already-placed arrows.
+   Therefore removing the arrows in REVERSE placement order is always a
+   valid solution: the last-placed arrow is removable first, and so on.
+   The stored solution is that reverse order. */
+function mulberry32(seed){
+  let a = seed >>> 0;
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+var AE_DIRS = [
+  {dx:0, dy:-1, name:'up'},
+  {dx:0, dy:1,  name:'down'},
+  {dx:-1, dy:0, name:'left'},
+  {dx:1,  dy:0, name:'right'}
+];
+var AE_COLORS = ['#FF5A5F','#00B4D8','#FFB703','#6C5CE7','#2EC4B6'];
+var AE_COLOR_EDGES = {'#FF5A5F':'#D63E43','#00B4D8':'#008CA8','#FFB703':'#D99800','#6C5CE7':'#4E3EC7','#2EC4B6':'#1F9B8F'};
+var AE_CHAPTERS = ['Meadow','Ocean','Sunset','Neon','Crystal','Coral','Jungle','Ember','Frost','Royal'];
+var AE_DAILY = [20,30,40,50,75,100,150];
+
+/* Sawtooth difficulty inside each block of 10 levels. */
+function aeLevelParams(level){
+  var pos = ((level - 1) % 10) + 1;                 // 1..10 within the block
+  var base = Math.min(3 + Math.floor((level - 1) / 15), 7); // grid grows slowly
+  var size = base, density = 0.6, kind = 'easy';
+  if (pos === 1 || pos === 2){ density = 0.55; kind = 'easy'; }
+  else if (pos === 3 || pos === 4){ density = 0.68; kind = 'medium'; }
+  else if (pos === 5){ density = 0.78; kind = 'spike'; }
+  else if (pos === 6){ density = 0.55; kind = 'breather'; }
+  else if (pos === 7 || pos === 8){ density = 0.82; kind = 'hard'; }
+  else if (pos === 9){ density = 0.88; kind = 'hard'; }
+  else if (pos === 10){ size = Math.min(base + 1, 8); density = 0.85; kind = 'boss'; }
+  return {
+    level: level, pos: pos, size: size, density: density, kind: kind,
+    boss: kind === 'boss',
+    hearts: kind === 'boss' ? 2 : 3,
+    chapter: Math.floor((level - 1) / 20) + 1,
+    chapterName: AE_CHAPTERS[(Math.floor((level - 1) / 20)) % AE_CHAPTERS.length]
+  };
+}
+
+function aeGenerateLevel(level){
+  var p = aeLevelParams(level);
+  var rng = mulberry32(level * 2654435761 % 4294967296);
+  var size = p.size;
+  var grid = new Array(size * size).fill(null);
+  var target = Math.round(size * size * p.density);
+  var placed = [];
+  var attempts = 0, maxAttempts = size * size * 220;
+  while (placed.length < target && attempts < maxAttempts){
+    attempts++;
+    var idx = Math.floor(rng() * size * size);
+    if (grid[idx]) continue;
+    var x = idx % size, y = Math.floor(idx / size);
+    var d = AE_DIRS[Math.floor(rng() * 4)];
+    // exit path must be clear of already-placed arrows
+    var cx = x + d.dx, cy = y + d.dy, clear = true;
+    while (cx >= 0 && cx < size && cy >= 0 && cy < size){
+      if (grid[cy * size + cx]){ clear = false; break; }
+      cx += d.dx; cy += d.dy;
+    }
+    if (!clear) continue;
+    var tile = { x: x, y: y, dx: d.dx, dy: d.dy, dir: d.name,
+                 color: AE_COLORS[Math.floor(rng() * AE_COLORS.length)] };
+    grid[idx] = tile; placed.push(tile);
+  }
+  // Solution = reverse placement order (guaranteed valid by construction).
+  var solution = placed.slice().reverse().map(function(t){ return { x: t.x, y: t.y }; });
+  return { level: level, size: size, hearts: p.hearts, boss: p.boss, kind: p.kind,
+           chapter: p.chapter, chapterName: p.chapterName, tiles: placed, solution: solution };
+}
+
+/* Replay a stored solution on a tile list; true only if every step is a
+   legal removal and the board ends empty. Used by the Node test. */
+function aeVerifySolution(levelData){
+  var size = levelData.size;
+  var grid = new Map();
+  levelData.tiles.forEach(function(t){ grid.set(t.x + ',' + t.y, t); });
+  if (levelData.solution.length !== levelData.tiles.length) return false;
+  for (var i = 0; i < levelData.solution.length; i++){
+    var s = levelData.solution[i];
+    var t = grid.get(s.x + ',' + s.y);
+    if (!t) return false;
+    var cx = t.x + t.dx, cy = t.y + t.dy;
+    while (cx >= 0 && cx < size && cy >= 0 && cy < size){
+      if (grid.has(cx + ',' + cy)) return false;
+      cx += t.dx; cy += t.dy;
+    }
+    grid.delete(s.x + ',' + s.y);
+  }
+  return grid.size === 0;
+}
+/* ==GENERATOR-END== */
+</script>
+
+<script>
+/* ================= Arrow Escape — game logic ================= */
+(function(){
+'use strict';
+var $ = function(id){ return document.getElementById(id); };
+var COSTS = { hint:25, undo:15, hearts:40, revive:50, skip:100 };
+var PACKS = [ {coins:250, price:'$0.99'}, {coins:900, price:'$2.99'},
+              {coins:2000, price:'$4.99'}, {coins:5000, price:'$9.99'} ];
+var MAX_LEVEL_SHOWN = 200;
+
+/* ---------- persistent state ---------- */
+var SAVE_KEY = 'arrowEscapeSaveV1';
+var state = loadState();
+function defaultState(){
+  return { coins:150, unlocked:1, stars:{}, lastClaim:'', streak:0 };
+}
+function loadState(){
+  try{
+    var raw = localStorage.getItem(SAVE_KEY);
+    if (raw){ var s = JSON.parse(raw); if (s && typeof s.coins === 'number') return Object.assign(defaultState(), s); }
+  }catch(e){}
+  return defaultState();
+}
+function saveState(){
+  try{ localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }catch(e){}
+  if (window.cloudSave) { try{ window.cloudSave(serializeCloud()); }catch(e){} }
+}
+function serializeCloud(){
+  return { coins: state.coins, unlocked: state.unlocked, stars: state.stars,
+           lastClaim: state.lastClaim, streak: state.streak };
+}
+/* Called by the Firebase module after sign-in: merge cloud + local, keep the higher progress. */
+window.applyCloudState = function(cloud){
+  if (!cloud) return;
+  if (typeof cloud.coins === 'number') state.coins = Math.max(state.coins, cloud.coins);
+  if (typeof cloud.unlocked === 'number') state.unlocked = Math.max(state.unlocked, cloud.unlocked);
+  if (cloud.stars){ for (var k in cloud.stars){ state.stars[k] = Math.max(state.stars[k] || 0, cloud.stars[k] || 0); } }
+  saveState(); refreshCoins(); renderHome();
+};
+
+/* ---------- audio (WebAudio only, init on first pointerdown) ---------- */
+var AC = null, popStep = 0;
+var PENTA = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+function ensureAudio(){
+  if (!AC){ try{ AC = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){} }
+  if (AC && AC.state === 'suspended') AC.resume();
+}
+document.addEventListener('pointerdown', ensureAudio, { passive:true });
+function tone(freq, dur, type, vol, when){
+  if (!AC) return;
+  var t = AC.currentTime + (when || 0);
+  var o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(AC.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function popSound(){ tone(PENTA[Math.min(popStep, PENTA.length - 1)], 0.12, 'sine', 0.22); popStep = Math.min(popStep + 1, PENTA.length - 1); }
+function buzzSound(){ tone(110, 0.18, 'sawtooth', 0.12); tone(82, 0.2, 'square', 0.07, 0.02); }
+function winSound(){ [523.25, 659.25, 783.99, 1046.50].forEach(function(f, i){ tone(f, 0.16, 'sine', 0.2, i * 0.09); }); }
+
+/* ---------- toast ---------- */
+var toastTimer = null;
+function toast(msg){
+  var el = $('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2400);
+}
+
+/* ---------- screens ---------- */
+function show(id){
+  ['homeScreen','mapScreen','gameScreen'].forEach(function(s){ $(s).classList.toggle('active', s === id); });
+}
+function refreshCoins(){
+  document.querySelectorAll('.coinCount').forEach(function(el){ el.textContent = state.coins; });
+}
+
+/* ---------- home ---------- */
+function todayStr(d){ d = d || new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function dailyAvailable(){
+  return state.lastClaim !== todayStr();
+}
+function renderHome(){
+  refreshCoins();
+  var p = aeLevelParams(Math.min(state.unlocked, MAX_LEVEL_SHOWN));
+  $('progressText').textContent = 'Level ' + state.unlocked + ' · Chapter ' + p.chapter + ': ' + p.chapterName +
+    ' · ⭐ ' + Object.keys(state.stars).length + ' levels cleared';
+  var b = $('dailyBtn');
+  if (dailyAvailable()){ b.removeAttribute('disabled'); b.textContent = '🎁 Claim Daily Reward (Day ' + nextStreakDay() + ')'; }
+  else { b.setAttribute('disabled',''); b.textContent = '🎁 Daily Reward claimed — come back tomorrow'; }
+}
+function nextStreakDay(){
+  var y = new Date(); y.setDate(y.getDate() - 1);
+  return state.lastClaim === todayStr(y) ? Math.min(state.streak + 1, 7) : 1;
+}
+$('dailyBtn').addEventListener('click', function(){
+  if (!dailyAvailable()) return;
+  var day = nextStreakDay();
+  state.streak = day; state.lastClaim = todayStr();
+  var amt = AE_DAILY[day - 1];
+  state.coins += amt; saveState(); renderHome();
+  tone(880, 0.12, 'sine', 0.2); tone(1318.5, 0.16, 'sine', 0.2, 0.09);
+  toast('🎁 Day ' + day + ' reward: +' + amt + ' coins!');
+});
+$('playBtn').addEventListener('click', function(){ renderMap(); show('mapScreen'); });
+
+/* ---------- level map ---------- */
+function renderMap(){
+  refreshCoins();
+  var wrap = $('chapterList'); wrap.innerHTML = '';
+  var chapters = Math.ceil(MAX_LEVEL_SHOWN / 20);
+  for (var c = 1; c <= chapters; c++){
+    var first = (c - 1) * 20 + 1, last = c * 20;
+    if (first > state.unlocked + 20 && c > 1 && first - 20 > state.unlocked) { /* still show, locked */ }
+    var div = document.createElement('div'); div.className = 'chapter';
+    var name = AE_CHAPTERS[(c - 1) % AE_CHAPTERS.length];
+    var cleared = 0; for (var l = first; l <= last; l++) if (state.stars[l]) cleared++;
+    div.innerHTML = '<h3>Chapter ' + c + ': ' + name + '<span>' + cleared + '/20 ⭐</span></h3>';
+    var grid = document.createElement('div'); grid.className = 'level-grid';
+    for (var lv = first; lv <= last; lv++){
+      (function(level){
+        var b = document.createElement('button');
+        var prm = aeLevelParams(level);
+        var stars = state.stars[level] || 0;
+        if (level > state.unlocked){ b.className = 'lvl locked'; b.innerHTML = '🔒'; }
+        else {
+          b.className = 'lvl ' + (stars ? 'done' : 'open') + (prm.boss ? ' boss' : '');
+          b.innerHTML = level + '<span class="stars">' + (stars ? '★★★'.slice(0, stars) : (prm.boss ? '👑' : '')) + '</span>';
+          b.addEventListener('click', function(){ startLevel(level); });
+        }
+        grid.appendChild(b);
+      })(lv);
+    }
+    div.appendChild(grid); wrap.appendChild(div);
+  }
+}
+$('mapBack').addEventListener('click', function(){ renderHome(); show('homeScreen'); });
+
+/* ---------- gameplay ---------- */
+var G = null; // current game session
+var ARROWS = { up:'M12 3 L21 19 L14.5 19 L14.5 21 L9.5 21 L9.5 19 L3 19 Z',
+               down:'M12 21 L3 5 L9.5 5 L9.5 3 L14.5 3 L14.5 5 L21 5 Z',
+               left:'M3 12 L19 3 L19 9.5 L21 9.5 L21 14.5 L19 14.5 L19 21 Z',
+               right:'M21 12 L5 21 L5 14.5 L3 14.5 L3 9.5 L5 9.5 L5 3 Z' };
+function arrowSVG(dir){
+  return '<svg viewBox="0 0 24 24" fill="white"><path d="' + ARROWS[dir] + '"/></svg>';
+}
+function startLevel(level){
+  var data = aeGenerateLevel(level);
+  G = { level: level, data: data, size: data.size,
+        tiles: new Map(), hearts: data.hearts, mistakes: 0,
+        history: [], over: false, lastTapAt: 0 };
+  data.tiles.forEach(function(t){ G.tiles.set(t.x + ',' + t.y, Object.assign({}, t)); });
+  popStep = 0;
+  $('lvlLabel').textContent = 'Level ' + level + (data.boss ? ' 👑' : '');
+  renderHearts(); refreshCoins(); buildBoard();
+  show('gameScreen');
+}
+function renderHearts(){
+  var h = '';
+  for (var i = 0; i < G.hearts; i++) h += '❤️';
+  $('heartsBox').textContent = h || '💔';
+  $('heartsBox').style.opacity = G.hearts ? 1 : 0.5;
+}
+function buildBoard(){
+  var board = $('board');
+  board.style.gridTemplateColumns = 'repeat(' + G.size + ', 1fr)';
+  board.innerHTML = '';
+  for (var y = 0; y < G.size; y++) for (var x = 0; x < G.size; x++){
+    var cell = document.createElement('div'); cell.className = 'cell';
+    cell.innerHTML = '<div class="slotbg"></div>';
+    cell.dataset.key = x + ',' + y;
+    board.appendChild(cell);
+  }
+  G.tiles.forEach(function(t){ addTileEl(t); });
+  updateToolButtons();
+}
+function cellEl(x, y){ return $('board').children[y * G.size + x]; }
+function addTileEl(t){
+  var el = document.createElement('div');
+  el.className = 'tile'; el.dataset.key = t.x + ',' + t.y;
+  el.style.background = 'linear-gradient(180deg,' + t.color + ' 0%,' + t.color + ' 82%,' + AE_COLOR_EDGES[t.color] + ' 82%,' + AE_COLOR_EDGES[t.color] + ' 100%)';
+  el.style.boxShadow = '0 3px 0 ' + AE_COLOR_EDGES[t.color];
+  el.innerHTML = arrowSVG(t.dir);
+  el.addEventListener('pointerdown', function(ev){ ev.preventDefault(); onTileTap(t.x, t.y, el); });
+  cellEl(t.x, t.y).appendChild(el);
+  t.el = el;
+}
+function pathClear(t){
+  var cx = t.x + t.dx, cy = t.y + t.dy;
+  while (cx >= 0 && cx < G.size && cy >= 0 && cy < G.size){
+    if (G.tiles.has(cx + ',' + cy)) return false;
+    cx += t.dx; cy += t.dy;
+  }
+  return true;
+}
+function onTileTap(x, y, el){
+  if (!G || G.over) return;
+  var t = G.tiles.get(x + ',' + y);
+  if (!t) return;
+  var now = Date.now();
+  if (now - G.lastTapAt > 900) popStep = 0;
+  G.lastTapAt = now;
+  if (pathClear(t)){
+    G.tiles.delete(x + ',' + y);
+    G.history.push(t);
+    popSound();
+    el.style.transition = 'transform .28s cubic-bezier(.5,0,.8,.4), opacity .28s';
+    var dist = G.size + 2;
+    el.style.transform = 'translate(' + (t.dx * dist * 100) + '%,' + (t.dy * dist * 100) + '%) scale(.92)';
+    el.style.opacity = '0';
+    setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 300);
+    updateToolButtons();
+    if (G.tiles.size === 0) onWin(false);
+  } else {
+    buzzSound();
+    el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+    var old = el.style.background;
+    el.style.background = 'var(--error)';
+    setTimeout(function(){ el.style.background = old; }, 220);
+    G.mistakes++; G.hearts--;
+    renderHearts();
+    if (G.hearts <= 0){ G.over = true; setTimeout(function(){ $('failModal').classList.add('open'); }, 350); }
+  }
+}
+function updateToolButtons(){
+  $('undoBtn').disabled = !G || G.history.length === 0;
+  $('hintBtn').disabled = !G || G.tiles.size === 0;
+}
+
+/* ---------- tools ---------- */
+function spend(n){
+  if (state.coins < n){ toast('Not enough coins 🪙 — clear levels to earn more'); openShop(); return false; }
+  state.coins -= n; saveState(); refreshCoins(); return true;
+}
+$('hintBtn').addEventListener('click', function(){
+  if (!G || G.over) return;
+  // First solution step whose tile is still on the board is always removable.
+  var step = null;
+  for (var i = 0; i < G.data.solution.length; i++){
+    var s = G.data.solution[i];
+    if (G.tiles.has(s.x + ',' + s.y)){ step = s; break; }
+  }
+  if (!step) return;
+  if (!spend(COSTS.hint)) return;
+  var t = G.tiles.get(step.x + ',' + step.y);
+  if (t.el){ t.el.classList.add('hint-pulse'); setTimeout(function(){ t.el && t.el.classList.remove('hint-pulse'); }, 1700); }
+});
+$('undoBtn').addEventListener('click', function(){
+  if (!G || G.over || !G.history.length) return;
+  if (!spend(COSTS.undo)) return;
+  var t = G.history.pop();
+  G.tiles.set(t.x + ',' + t.y, t);
+  addTileEl(t);
+  updateToolButtons();
+});
+$('heartBtn').addEventListener('click', function(){
+  if (!G || G.over) return;
+  if (!spend(COSTS.hearts)) return;
+  G.hearts += 2; renderHearts(); toast('+2 hearts ❤️');
+});
+$('skipBtn').addEventListener('click', function(){
+  if (!G || G.over) return;
+  if (!spend(COSTS.skip)) return;
+  G.over = true; onWin(true);
+});
+
+/* ---------- win / fail ---------- */
+function onWin(skipped){
+  G.over = true;
+  var first = !state.stars[G.level];
+  var stars = skipped ? 1 : (G.mistakes === 0 ? 3 : (G.mistakes === 1 ? 2 : 1));
+  if (stars > (state.stars[G.level] || 0)) state.stars[G.level] = stars;
+  if (G.level >= state.unlocked) state.unlocked = G.level + 1;
+  var earn = 0;
+  if (first){
+    earn += G.data.boss ? 30 : 10;
+    if (!skipped && G.mistakes === 0) earn += 5;
+    if (G.level % 20 === 0) earn += 75;
+  } else { earn = 3; }
+  state.coins += earn; saveState(); refreshCoins();
+  winSound();
+  $('winStars').innerHTML = [1,2,3].map(function(i){ return '<span class="' + (i <= stars ? '' : 'off') + '">★</span>'; }).join('');
+  $('winEarn').textContent = '+' + earn + ' 🪙' + (G.level % 20 === 0 && first ? ' (includes 🎁 milestone chest +75)' : '');
+  $('winMsg').textContent = skipped ? 'Level skipped.' :
+    (G.mistakes === 0 ? 'Perfect clear — no mistakes!' : 'Cleared with ' + G.mistakes + ' mistake' + (G.mistakes > 1 ? 's' : '') + '.');
+  setTimeout(function(){ $('winModal').classList.add('open'); }, 320);
+}
+$('nextBtn').addEventListener('click', function(){ $('winModal').classList.remove('open'); startLevel(G.level + 1); });
+$('winMapBtn').addEventListener('click', function(){ $('winModal').classList.remove('open'); renderMap(); show('mapScreen'); });
+$('reviveBtn').addEventListener('click', function(){
+  if (!spend(COSTS.revive)) return;
+  $('failModal').classList.remove('open');
+  G.hearts += 3; G.over = false; renderHearts(); toast('Revived! +3 hearts ❤️');
+});
+$('restartBtn').addEventListener('click', function(){ $('failModal').classList.remove('open'); startLevel(G.level); });
+$('failMapBtn').addEventListener('click', function(){ $('failModal').classList.remove('open'); renderMap(); show('mapScreen'); });
+$('gameBack').addEventListener('click', function(){ renderMap(); show('mapScreen'); });
+
+/* ---------- shop ---------- */
+function openShop(){
+  var list = $('packList'); list.innerHTML = '';
+  PACKS.forEach(function(p){
+    var b = document.createElement('button'); b.className = 'pack';
+    b.innerHTML = '<span class="amt">🪙 ' + p.coins + ' coins</span><span class="price">' + p.price + '</span>';
+    b.addEventListener('click', function(){ toast('Purchases open at launch — test mode'); });
+    list.appendChild(b);
+  });
+  $('shopModal').classList.add('open');
+}
+$('shopClose').addEventListener('click', function(){ $('shopModal').classList.remove('open'); });
+$('coinPlusHome').addEventListener('click', openShop);
+$('coinPlusGame').addEventListener('click', openShop);
+
+/* ---------- auth UI (wired by the Firebase module when configured) ---------- */
+window.setAuthUI = function(user){
+  if (user){
+    $('authStatus').textContent = '✅ Signed in as ' + (user.name || user.phone || 'Player') + ' — progress syncs to your account';
+    $('authButtons').style.display = 'none';
+    $('signOutBtn').style.display = 'block';
+    $('phonePanel').classList.remove('open');
+  } else {
+    $('authStatus').textContent = '👤 Playing as Guest — progress saved on this device';
+    $('authButtons').style.display = 'flex';
+    $('signOutBtn').style.display = 'none';
+  }
+};
+$('googleBtn').addEventListener('click', function(){
+  if (window.FBAuth && window.FBAuth.google) window.FBAuth.google();
+  else toast('Sign-in opens at launch');
+});
+$('phoneBtn').addEventListener('click', function(){
+  if (window.FBAuth && window.FBAuth.phone) $('phonePanel').classList.toggle('open');
+  else toast('Sign-in opens at launch');
+});
+$('sendCodeBtn').addEventListener('click', function(){
+  if (window.FBAuth && window.FBAuth.sendCode) window.FBAuth.sendCode($('phoneInput').value.trim());
+});
+$('confirmCodeBtn').addEventListener('click', function(){
+  if (window.FBAuth && window.FBAuth.confirmCode) window.FBAuth.confirmCode($('codeInput').value.trim());
+});
+$('signOutBtn').addEventListener('click', function(){
+  if (window.FBAuth && window.FBAuth.signOut) window.FBAuth.signOut();
+});
+window.gameToast = toast;
+
+renderHome();
+})();
+</script>
+
+<script type="module">
+/* ================= Firebase Auth + Firestore sync (optional) =================
+   Active ONLY when window.FIREBASE_CONFIG is set in firebase-config.js.
+   With a null config this module does nothing and the game runs as guest. */
+if (window.FIREBASE_CONFIG) {
+  try {
+    const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+    const { getAuth, GoogleAuthProvider, signInWithPopup, signInWithPhoneNumber,
+            RecaptchaVerifier, signOut, onAuthStateChanged } =
+      await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+    const { getFirestore, doc, getDoc, setDoc } =
+      await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+
+    const app = initializeApp(window.FIREBASE_CONFIG);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    let confirmation = null;
+    let recaptcha = null;
+
+    window.cloudSave = async (data) => {
+      try {
+        if (auth.currentUser) {
+          await setDoc(doc(db, 'users', auth.currentUser.uid), data, { merge: true });
+        }
+      } catch (e) { /* offline / rules — never break the game */ }
+    };
+
+    window.FBAuth = {
+      google: async () => {
+        try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+        catch (e) { window.gameToast && window.gameToast('Google sign-in failed — try again'); }
+      },
+      phone: () => {},
+      sendCode: async (phone) => {
+        try {
+          if (!recaptcha) {
+            recaptcha = new RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' });
+          }
+          confirmation = await signInWithPhoneNumber(auth, phone, recaptcha);
+          window.gameToast && window.gameToast('Code sent — check your SMS');
+        } catch (e) { window.gameToast && window.gameToast('Could not send code — check the number'); }
+      },
+      confirmCode: async (code) => {
+        try {
+          if (confirmation) await confirmation.confirm(code);
+          else window.gameToast && window.gameToast('Send the code first');
+        } catch (e) { window.gameToast && window.gameToast('Wrong code — try again'); }
+      },
+      signOut: async () => { try { await signOut(auth); } catch (e) {} }
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        window.setAuthUI && window.setAuthUI({
+          name: user.displayName, phone: user.phoneNumber, uid: user.uid
+        });
+        try {
+          const snap = await getDoc(doc(db, 'users', user.uid));
+          if (snap.exists() && window.applyCloudState) window.applyCloudState(snap.data());
+        } catch (e) { /* keep local progress */ }
+      } else {
+        window.setAuthUI && window.setAuthUI(null);
+      }
+    });
+  } catch (e) {
+    /* Firebase failed to load (offline etc.) — guest mode continues. */
+  }
+}
+</script>
+</body>
+</html>
