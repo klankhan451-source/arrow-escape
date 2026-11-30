@@ -266,6 +266,8 @@
   #sightSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7;}
   #gameScreen.firstrun .hud .coinbar{visibility:hidden;}
   #resumeCard{border-color:var(--gold);}
+  #challengePill{background:var(--gold);color:#242B35;font-weight:800;font-size:12.5px;
+    font-family:"Nunito",sans-serif;padding:4px 10px;border-radius:999px;white-space:nowrap;}
   .ch-note{color:var(--muted);font-weight:700;font-size:13px;margin:2px;}
 
   /* ---------- reduced motion ---------- */
@@ -446,6 +448,7 @@
     <div class="hud">
       <button class="icon-btn" id="gameBack">←</button>
       <div class="lvl-label" id="lvlLabel">Level 1</div>
+      <span id="challengePill" style="display:none;">🤝 Challenge</span>
       <div class="hearts" id="heartsBox">❤️❤️❤️</div>
       <span id="shieldHud" style="display:none;">🛡️</span>
       <span class="coinbar">🪙 <span class="coinCount">150</span> <button class="plus" id="coinPlusGame">+</button></span>
@@ -1065,9 +1068,16 @@ function renderHome(){
   /* staggered unlocks: menu entries stay hidden until their level */
   $('shopBtnHome').style.display = shopUnlocked() ? '' : 'none';
   $('dailyChallengeBtn').style.display = dailyUnlocked() ? '' : 'none';
-  /* mid-level resume card */
+  /* mid-level resume card — renderHome runs on EVERY arrival at Home
+     (map/daily/profile/settings/shop back buttons, win/fail exits), so
+     the card must reflect the saved board whenever one exists. The old
+     `!(G && !G.over)` guard hid it whenever a game object was still in
+     memory — i.e. exactly the in-session Level → Map → Home path — and
+     only a full reload (G === null) ever showed it. The save itself is
+     already cleared on win (onWin) and on death, so `mid` alone is the
+     correct condition. */
   var mid = loadMid(), card = $('resumeCard');
-  if (mid && !(G && !G.over)){
+  if (mid){
     card.style.display = '';
     var leftCount = aeGenerateLevel(mid.level).tiles.length - mid.removed.length;
     $('resumeTitle').textContent = '⏸️ Unfinished ' + (mid.mode === 'daily' ? 'Daily Challenge' : 'Level ' + mid.level);
@@ -1213,6 +1223,15 @@ function startLevel(level, mode, dateStr){
   comboStep = 0; lastClearAt = 0;
   $('lvlLabel').textContent = G.mode === 'daily' ? '📅 Daily Challenge' :
     'Level ' + level + (data.boss ? ' 👑 BOSS' : '');
+  /* friend-challenge boards get a persistent pill in the board header;
+     campaign and daily boards never show it */
+  var chPill = $('challengePill');
+  if (G.mode === 'challenge'){
+    chPill.textContent = '🤝 Challenge · Level ' + level;
+    chPill.style.display = '';
+  } else {
+    chPill.style.display = 'none';
+  }
   $('board').classList.toggle('boss', !!data.boss);
   renderHearts(); refreshCoins(); buildBoard();
   show('gameScreen');
